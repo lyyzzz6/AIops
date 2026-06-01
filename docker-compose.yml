@@ -311,9 +311,9 @@ services:
       # 服务端口
       - HOST=0.0.0.0
       - PORT=8001
-      # NetData 指标源（默认连宿主机 NetData Agent）
-      - NETDATA_HOST=${NETDATA_HOST:-host.docker.internal}
-      - NETDATA_PORT=${NETDATA_PORT:-19999}
+      # NetData 指标源（使用 Docker 内部的 netdata 服务）
+      - NETDATA_HOST=netdata
+      - NETDATA_PORT=19999
       - NETDATA_TIMEOUT=${NETDATA_TIMEOUT:-10.0}
       # MySQL：容器内通过服务名 mysql 访问，端口固定 3306
       - MYSQL_HOST=mysql
@@ -336,13 +336,12 @@ services:
       # 日志与模型持久化；避免重建容器丢失训练好的 IsolationForest
       - ${ANOMALY_LOGS_PATH:-./logs/anomaly}:/app/logs:rw
       - ${ANOMALY_MODELS_PATH:-./data/anomaly_models}:/app/models:rw
-    extra_hosts:
-      # 让容器可以用 host.docker.internal 访问宿主机的 NetData
-      - "host.docker.internal:host-gateway"
     depends_on:
       mysql:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      netdata:
         condition: service_healthy
     healthcheck:
       # Dockerfile 内已定义 HEALTHCHECK，此处显式覆盖以使用 compose 变量
@@ -395,20 +394,30 @@ services:
   #         memory: 128M
 
   # ============================================================
-  # Mock Netdata Service - 模拟Netdata监控数据
+  # Netdata Service - 真实的Netdata监控服务
   # ============================================================
   # 用途：
-  #   - 提供模拟的监控数据用于测试
-  #   - 无需真实的Netdata Agent
+  #   - 提供实时系统监控数据
+  #   - 为异常检测服务提供指标数据源
   # ============================================================
-  mock-netdata:
-    build:
-      context: .
-      dockerfile: scripts/Dockerfile.mock-netdata
-    image: netdata-ops-mock-netdata:latest
-    container_name: netdata-ops-mock-netdata
+  netdata:
+    image: netdata/netdata:latest
+    container_name: netdata-ops-netdata
     ports:
-      - "${MOCK_NETDATA_PORT:-19998}:19999"
+      - "${NETDATA_PORT:-19999}:19999"
+    volumes:
+      # 挂载宿主机信息以获取真实监控数据
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      - TZ=Asia/Shanghai
+      - NETDATA_EXTRA_OPTS=--hostname netdata-ops
+    cap_add:
+      - SYS_PTRACE
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:19999/api/v1/info"]
       interval: 30s
@@ -421,9 +430,9 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 512M
         reservations:
-          memory: 64M
+          memory: 128M
 
   # ============================================================
   # Backend Service - 后端服务
@@ -459,14 +468,14 @@ services:
       - MILVUS_HOST=milvus-standalone
       - MILVUS_GRPC_PORT=19530
       
-      # NetData 配置（关键：使用 host.docker.internal 访问宿主机）
-      - NETDATA_HOST=host.docker.internal
+      # NetData 配置（使用 Docker 内部的 netdata 服务）
+      - NETDATA_HOST=netdata
       - NETDATA_PORT=19999
       - NETDATA_TIMEOUT=10
       - NETDATA_ENABLED=true
       
-      # 异常检测服务配置
-      - ANOMALY_DETECTION_URL=http://host.docker.internal:8001
+      # 异常检测服务配置（使用 Docker 内部服务名）
+      - ANOMALY_DETECTION_URL=http://anomaly-detection:8001
       - ANOMALY_DETECTION_ENABLED=true
       
       # MySQL 配置
@@ -485,8 +494,6 @@ services:
     dns:
       - 8.8.8.8
       - 8.8.4.4
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     depends_on:
       mysql:
         condition: service_healthy
@@ -496,6 +503,10 @@ services:
         condition: service_healthy
       ollama:
         condition: service_started  # 只需 Ollama 启动，不需要等待健康检查
+      netdata:
+        condition: service_healthy
+      anomaly-detection:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/v1/health"]
       interval: 30s
