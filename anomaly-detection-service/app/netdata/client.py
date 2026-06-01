@@ -183,14 +183,17 @@ class NetDataClient:
         for row in data:
             timestamp = datetime.fromtimestamp(row[0])
 
-            # NetData 返回多列数据，每列是一个维度
-            for i, label in enumerate(labels[1:], start=1):  # 跳过 time 列
+            for i, label in enumerate(labels[1:], start=1):
                 if i < len(row):
+                    value = row[i]
+                    if value is None:
+                        continue
+                    
                     data_points.append(
                         MetricDataPoint(
                             timestamp=timestamp,
                             metric_name=f"{chart}.{label}",
-                            value=float(row[i]),
+                            value=float(value),
                             host=host or self.host,
                         )
                     )

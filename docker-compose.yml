@@ -459,6 +459,16 @@ services:
       - MILVUS_HOST=milvus-standalone
       - MILVUS_GRPC_PORT=19530
       
+      # NetData 配置（关键：使用 host.docker.internal 访问宿主机）
+      - NETDATA_HOST=host.docker.internal
+      - NETDATA_PORT=19999
+      - NETDATA_TIMEOUT=10
+      - NETDATA_ENABLED=true
+      
+      # 异常检测服务配置
+      - ANOMALY_DETECTION_URL=http://host.docker.internal:8001
+      - ANOMALY_DETECTION_ENABLED=true
+      
       # MySQL 配置
       - MYSQL_HOST=mysql
       - MYSQL_PORT=3306

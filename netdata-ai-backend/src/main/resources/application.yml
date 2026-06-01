@@ -40,6 +40,26 @@ spring:
       pool-name: NetDataOpsPool
       max-lifetime: 1800000
       connection-timeout: 30000
+    netdata:
+      url: http://host.docker.internal:19999
+      timeout: 10
+      enabled: true
+    anomalyDetection:
+      url: http://host.docker.internal:8001
+      timeout: 30
+      maxRetries: 3
+      backoffSeconds: 1
+      enabled: true
+  
+  # ============================================================
+  # 异常检测服务配置（AnomalyDetectionJob 使用此配置）
+  # ============================================================
+  anomaly-detection:
+    url: http://${ANOMALY_DETECTION_URL:host.docker.internal:8001}
+    timeout: 30
+    max-retries: 3
+    backoff-seconds: 1
+    enabled: ${ANOMALY_DETECTION_ENABLED:true}
   
   # ============================================================
   # Redis 配置

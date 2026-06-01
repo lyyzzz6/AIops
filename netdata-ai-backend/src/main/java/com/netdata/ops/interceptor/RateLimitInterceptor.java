@@ -38,33 +38,39 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             return true;
         }
 
-        String clientKey = getClientKey(request);
-        String redisKey = "rate_limit:" + clientKey;
+        try {
+            String clientKey = getClientKey(request);
+            String redisKey = "rate_limit:" + clientKey;
 
-        long currentTimeMs = System.currentTimeMillis();
-        long windowStartMs = currentTimeMs - 60_000; // 1分钟滑动窗口
+            long currentTimeMs = System.currentTimeMillis();
+            long windowStartMs = currentTimeMs - 60_000; // 1分钟滑动窗口
 
-        // 使用Redis ZSET实现滑动窗口
-        // 移除窗口之前的记录
-        redisTemplate.opsForZSet().removeRangeByScore(redisKey, 0, windowStartMs);
+            // 使用Redis ZSET实现滑动窗口
+            // 移除窗口之前的记录
+            redisTemplate.opsForZSet().removeRangeByScore(redisKey, 0, windowStartMs);
 
-        // 统计当前窗口内的请求数
-        Long count = redisTemplate.opsForZSet().zCard(redisKey);
-        if (count != null && count >= requestsPerMinute) {
-            log.warn("请求限流触发: client={}, count={}", clientKey, count);
-            writeRateLimitResponse(response);
-            return false;
+            // 统计当前窗口内的请求数
+            Long count = redisTemplate.opsForZSet().zCard(redisKey);
+            if (count != null && count >= requestsPerMinute) {
+                log.warn("请求限流触发: client={}, count={}", clientKey, count);
+                writeRateLimitResponse(response);
+                return false;
+            }
+
+            // 添加当前请求记录
+            redisTemplate.opsForZSet().add(redisKey, String.valueOf(currentTimeMs), currentTimeMs);
+            redisTemplate.expire(redisKey, 2, TimeUnit.MINUTES); // 设置key过期
+
+            // 设置响应头告知剩余配额
+            response.setHeader("X-RateLimit-Limit", String.valueOf(requestsPerMinute));
+            response.setHeader("X-RateLimit-Remaining", String.valueOf(requestsPerMinute - (count != null ? count + 1 : 1)));
+
+            return true;
+        } catch (Exception e) {
+            // Redis连接失败时，降级放行请求，记录警告日志
+            log.warn("Redis连接失败，限流功能暂时失效，放行请求: {}", e.getMessage());
+            return true;
         }
-
-        // 添加当前请求记录
-        redisTemplate.opsForZSet().add(redisKey, String.valueOf(currentTimeMs), currentTimeMs);
-        redisTemplate.expire(redisKey, 2, TimeUnit.MINUTES); // 设置key过期
-
-        // 设置响应头告知剩余配额
-        response.setHeader("X-RateLimit-Limit", String.valueOf(requestsPerMinute));
-        response.setHeader("X-RateLimit-Remaining", String.valueOf(requestsPerMinute - (count != null ? count + 1 : 1)));
-
-        return true;
     }
 
     private String getClientKey(HttpServletRequest request) {
