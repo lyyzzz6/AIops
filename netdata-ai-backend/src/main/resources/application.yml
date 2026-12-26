@@ -32,7 +32,7 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3307}/${MYSQL_DATABASE:netdata_ops}?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: ${MYSQL_USER:ops_user}
-    password: ${MYSQL_PASSWORD:ops123456}
+    password: ${MYSQL_PASSWORD}
     hikari:
       minimum-idle: 5
       maximum-pool-size: 20
@@ -68,7 +68,7 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:redis123456}
+      password: ${REDIS_PASSWORD}
       database: ${REDIS_DB:0}
       lettuce:
         pool:
@@ -93,7 +93,7 @@ spring:
   # ============================================================
   ai:
     openai:
-      api-key: sk-dc3bd1686927424faa295dfd3df56088
+      api-key: ${DEEPSEEK_API_KEY}
       base-url: ${DEEPSEEK_API_URL:https://api.deepseek.com/v1}
       chat:
         options:
@@ -224,7 +224,7 @@ execution:
 # ============================================================
 security:
   jwt:
-    secret: ${JWT_SECRET:netdata-ops-default-jwt-secret-key-2026-must-be-256-bits}
+    secret: ${JWT_SECRET}
     access-token-expiration: 7200000   # 2小时
     refresh-token-expiration: 604800000  # 7天
   rate-limit:
@@ -313,7 +313,7 @@ spring:
     openai:
       # 开发环境也使用 DeepSeek
       base-url: https://api.deepseek.com/v1
-      api-key: sk-f37bb4263ac1451995941de334cec349
+      api-key: ${DEEPSEEK_API_KEY}
       chat:
         options:
           model: deepseek-chat
@@ -334,7 +334,7 @@ spring:
   ai:
     openai:
       base-url: ${DEEPSEEK_API_URL:https://api.deepseek.com/v1}
-      api-key: ${DEEPSEEK_API_KEY:sk-f37bb4263ac1451995941de334cec349}
+      api-key: ${DEEPSEEK_API_KEY}
       chat:
         options:
           model: deepseek-chat
